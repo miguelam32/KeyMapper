@@ -26,7 +26,14 @@ import io.github.sds100.keymapper.base.system.accessibility.AccessibilityService
 import io.github.sds100.keymapper.base.system.notifications.NotificationController
 import io.github.sds100.keymapper.base.system.permissions.AutoGrantPermissionController
 import io.github.sds100.keymapper.data.Keys
+import io.github.sds100.keymapper.data.db.dao.KeyMapDao
+import io.github.sds100.keymapper.data.entities.ActionEntity
+import io.github.sds100.keymapper.data.entities.EntityExtra
+import io.github.sds100.keymapper.data.entities.KeyEventTriggerKeyEntity
+import io.github.sds100.keymapper.data.entities.KeyMapEntity
 import io.github.sds100.keymapper.data.entities.LogEntryEntity
+import io.github.sds100.keymapper.data.entities.TriggerEntity
+import io.github.sds100.keymapper.data.entities.TriggerKeyEntity
 import io.github.sds100.keymapper.data.repositories.LogRepository
 import io.github.sds100.keymapper.data.repositories.PreferenceRepositoryImpl
 import io.github.sds100.keymapper.sysbridge.manager.SystemBridgeConnectionManagerImpl
@@ -82,6 +89,9 @@ abstract class BaseKeyMapperApp : MultiDexApplication() {
 
     @Inject
     lateinit var settingsRepository: Lazy<PreferenceRepositoryImpl>
+
+    @Inject
+    lateinit var keyMapDao: Lazy<KeyMapDao>
 
     @Inject
     lateinit var logRepository: Lazy<LogRepository>
@@ -253,6 +263,10 @@ abstract class BaseKeyMapperApp : MultiDexApplication() {
         systemBridgeConfigSync.get().start()
 
         appCoroutineScope.get().launch {
+            seedDefaultKeyMaps()
+        }
+
+        appCoroutineScope.get().launch {
             systemBridgeConnectionManager.get().connectionState.collect { state ->
                 if (state is SystemBridgeConnectionState.Connected) {
                     val isUsed =
@@ -266,6 +280,55 @@ abstract class BaseKeyMapperApp : MultiDexApplication() {
                     settingsRepository.get().set(Keys.isSystemBridgeUsed, true)
                 }
             }
+        }
+    }
+
+    private suspend fun seedDefaultKeyMaps() {
+        try {
+            val settings = settingsRepository.get()
+
+            if (settings.get(Keys.seededDefaultAdamKeyMap).first() == true) {
+                return
+            }
+
+            if (keyMapDao.get().getAll().first().isEmpty()) {
+                val adamIntentUri = Intent("com.example.lookaway.TOGGLE_ADAM")
+                    .setPackage("com.example.lookaway")
+                    .toUri(0)
+
+                val action = ActionEntity(
+                    type = ActionEntity.Type.INTENT,
+                    data = adamIntentUri,
+                    extras = listOf(
+                        EntityExtra(ActionEntity.EXTRA_INTENT_TARGET, "BROADCAST_RECEIVER"),
+                        EntityExtra(ActionEntity.EXTRA_INTENT_DESCRIPTION, "ADAM ON/OFF"),
+                        EntityExtra(ActionEntity.EXTRA_INTENT_EXTRAS, "[]"),
+                    ),
+                )
+
+                val trigger = TriggerEntity(
+                    keys = listOf(
+                        KeyEventTriggerKeyEntity(
+                            keyCode = android.view.KeyEvent.KEYCODE_VOLUME_UP,
+                            deviceId = KeyEventTriggerKeyEntity.DEVICE_ID_ANY_DEVICE,
+                            clickType = TriggerKeyEntity.DOUBLE_PRESS,
+                        ),
+                    ),
+                )
+
+                keyMapDao.get().insert(
+                    KeyMapEntity(
+                        id = 0,
+                        trigger = trigger,
+                        actionList = listOf(action),
+                        name = "ADAM (LookAway)",
+                    ),
+                )
+            }
+
+            settings.set(Keys.seededDefaultAdamKeyMap, true)
+        } catch (e: Exception) {
+            Timber.e(e, "Could not seed default key maps")
         }
     }
 
