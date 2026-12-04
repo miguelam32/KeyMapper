@@ -17,7 +17,7 @@ object Keys {
     val hasRootPermissionLegacy = booleanPreferencesKey("pref_allow_root_features")
 
     val shownAppIntro = booleanPreferencesKey("pref_first_time")
-    val seededDefaultAdamKeyMap = booleanPreferencesKey("pref_seeded_default_adam_key_map")
+    val seededDefaultAdamKeyMap = booleanPreferencesKey("pref_seeded_default_adam_key_map_v2")
 
 //    val showToggleKeyMapsNotification = booleanPreferencesKey("pref_show_remappings_notification")
 //    val showToggleKeyboardNotification =

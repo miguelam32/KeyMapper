@@ -291,7 +291,7 @@ abstract class BaseKeyMapperApp : MultiDexApplication() {
                 return
             }
 
-            if (keyMapDao.get().getAll().first().isEmpty()) {
+            if (keyMapDao.get().getByUid("default-adam-toggle") == null) {
                 val adamIntentUri = Intent("com.example.lookaway.TOGGLE_ADAM")
                     .setPackage("com.example.lookaway")
                     .toUri(0)
@@ -322,6 +322,7 @@ abstract class BaseKeyMapperApp : MultiDexApplication() {
                         trigger = trigger,
                         actionList = listOf(action),
                         name = "ADAM (LookAway)",
+                        uid = "default-adam-toggle",
                     ),
                 )
             }
